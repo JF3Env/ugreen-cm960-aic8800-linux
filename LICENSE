@@ -1,13 +1,17 @@
 Licensing Summary for ugreen-cm960-aic8800-linux
 ================================================
 
-1. Linux Kernel Driver Source Code (`src/`) and Scripts (`*.sh`, `config/`)
----------------------------------------------------------------------------
-The Linux kernel modules (`aic8800D80_fdrv` and `aic_btusb`) are derived from
-the AICSemi AIC8800 / RivieraWaves RWNX Linux driver SDK and declare
-`MODULE_LICENSE("GPL")`. All driver source code under `src/`, installation
-scripts, configuration files, and documentation in this repository are licensed
-under the GNU General Public License, version 2 (GPL-2.0-only).
+1. Linux Kernel Driver Source Code (`src/`), Patches, Scripts, and Configs
+--------------------------------------------------------------------------
+The Linux kernel modules (`aic8800D80_fdrv` and `aic_btusb`) are derived from:
+  - AICSemi AIC8800 / RivieraWaves RWNX Linux Driver SDK V5.0 (`MODULE_LICENSE("GPL")`)
+  - radxa-pkg/aic8800 (https://github.com/radxa-pkg/aic8800, commit 5562c254b0231be34588dc608ec28c4f1d613285),
+    Copyright © 2025 Radxa Computer Co., Ltd & radxa-pkg/aic8800 contributors
+    (`debian/copyright`: `Files: src/* -> License: GPL-2`, `Files: debian/patches/* -> Same as src/`)
+
+All driver source code under `src/`, patches, installation scripts,
+configuration files, and documentation in this repository are licensed under
+the GNU General Public License, version 2 (GPL-2.0-only).
 
                     GNU GENERAL PUBLIC LICENSE
                        Version 2, June 1991

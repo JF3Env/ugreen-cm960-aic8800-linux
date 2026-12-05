@@ -2,6 +2,10 @@
 
 This document records the complete investigation, reverse-engineering steps, root-cause analyses, and kernel driver fixes required to get **both** PCIe Wi-Fi 6 (`a69c:8d90`) and USB Bluetooth 5.4 (`368b:5731` → `368b:8da1`) on the **UGREEN AX1800 CM960 (P/N 75617 / AICSemi AIC8800D80X2P)** working reliably on Linux 6.8+.
 
+- **Upstream driver source base:** [`radxa-pkg/aic8800`](https://github.com/radxa-pkg/aic8800) commit [`5562c254b0231be34588dc608ec28c4f1d613285`](https://github.com/radxa-pkg/aic8800/commit/5562c254b0231be34588dc608ec28c4f1d613285) (`src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv` and `src/USB/driver_fw/drivers/aic_btusb`)
+- **Complete source diff vs. upstream:** [`patches/changes-vs-radxa-aic8800-5562c254.patch`](../patches/changes-vs-radxa-aic8800-5562c254.patch)
+- **Upstream pull request:** [`radxa-pkg/aic8800#126`](https://github.com/radxa-pkg/aic8800/pull/126)
+
 ---
 
 ## 1. Hardware Architecture & Boot Flow

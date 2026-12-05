@@ -4,6 +4,8 @@ Ready-to-use **DKMS** driver package, bit-exact verified firmwares, and Linux sy
 
 Tested on **Ubuntu 24.04.5 LTS** with **UEFI Secure Boot enabled** across kernels `6.8.0-78-generic` and `6.8.0-151-generic` — both **Wi-Fi 6 (2×2 MIMO 5 GHz / 2.4 GHz)** and **Bluetooth 5.4 (BlueZ)** work simultaneously with **zero kernel warnings or panics**, survive suspend/resume, and automatically rebuild & sign across kernel updates via DKMS.
 
+> **Upstream Source & Contribution:** The driver source code in `src/` is derived from **[`radxa-pkg/aic8800`](https://github.com/radxa-pkg/aic8800)** (commit [`5562c254`](https://github.com/radxa-pkg/aic8800/commit/5562c254b0231be34588dc608ec28c4f1d613285), packaging the AICSemi AIC8800 Linux SDK V5.0). All pure C kernel-driver fixes have been submitted upstream as clean DEP-3 patches in **[`radxa-pkg/aic8800#126`](https://github.com/radxa-pkg/aic8800/pull/126)** (via fork [`JF3Env/aic8800`](https://github.com/JF3Env/aic8800)). This standalone repository exists to provide a lightweight (~4 MB) one-command Ubuntu/Debian DKMS installer along with the bit-exact UGREEN CM960 firmwares and Linux desktop/Secure Boot configuration.
+
 ---
 
 ## Supported Hardware
@@ -78,6 +80,41 @@ sudo ./uninstall.sh
 
 ---
 
+## Upstream Provenance & Exact Changes vs. `radxa-pkg/aic8800`
+
+### Original Upstream Sources
+- **Driver source base:** **[`radxa-pkg/aic8800`](https://github.com/radxa-pkg/aic8800)** (Radxa Computer Co., Ltd & contributors), commit [`5562c254b0231be34588dc608ec28c4f1d613285`](https://github.com/radxa-pkg/aic8800/commit/5562c254b0231be34588dc608ec28c4f1d613285) (`2026-11-10`), based on the **AICSemi / RivieraWaves RWNX** AIC8800 Linux SDK V5.0:
+  - `src/aic8800_fdrv/` ← `src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/`
+  - `src/aic_btusb/` ← `src/USB/driver_fw/drivers/aic_btusb/`
+  - Fallback firmwares & RF/BT config templates ← `src/PCIE/driver_fw/fw/aic8800D80X2/` and `src/USB/driver_fw/fw/aic8800D80X2/`
+  - Linux 6.13–6.19 compatibility & BlueZ default (`CONFIG_BLUEDROID=0`) patterns adapted from `radxa-pkg/aic8800/debian/patches/`
+- **Official UGREEN CM960 firmwares (6 files):** Extracted bit-for-bit from UGREEN's official Windows driver (`aicpciewifix_x64.sys`) and verified via PE Checksum and Authenticode SHA-256.
+- **Upstream PR:** **[`radxa-pkg/aic8800#126`](https://github.com/radxa-pkg/aic8800/pull/126)** (clean DEP-3 quilt patches for `src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/`, without third-party firmware blobs).
+
+### File-by-File Changes vs. Upstream (`17` modified source files)
+
+The complete unified diff against `radxa-pkg/aic8800@5562c254` is included in **[`patches/changes-vs-radxa-aic8800-5562c254.patch`](patches/changes-vs-radxa-aic8800-5562c254.patch)**.
+
+| File | Changes Made |
+| --- | --- |
+| `src/aic8800_fdrv/Makefile` | Enable `CONFIG_USB_BT = y`; disable `CONFIG_RX_SKBLIST` & `CONFIG_RX_TASKLET` (fixes A-MSDU panic); add modern GCC `-Wno-*` flags |
+| `src/aic8800_fdrv/aicwf_pcie.c` | Add `{ }` null terminator + `MODULE_DEVICE_TABLE(pci, aic8820_pci_ids)`; add D80X2 pre-init reset/mailbox clear & `CONFIG_USB_BT` firmware selection on resume; include `rwnx_compat.h` |
+| `src/aic8800_fdrv/rwnx_platform.c` | Restore `MODULE_IMPORT_NS(VFS_internal_...)` for kernels 5.4–6.12; add D80X2 pre-init reset/mailbox clear, `emb_shrm` tail zeroing, `CONFIG_USB_BT` firmware selection (`fmacfwbt_8800D80X2_pcie.bin`), and `fw_init_done = 0` + `mdelay(2)` in `pcie_reset_firmware()` |
+| `src/aic8800_fdrv/aicwf_bt_init.c` | Write `0x40100020 = 0x3` (cache bypass) before uploading `fw_patch` on D80X2; unconditionally reload BT patches on D80X2; reset local `bt_init_st = 0` before polling `BT_INIT_DONE_BIT` |
+| `src/aic8800_fdrv/aicwf_pcie_api.c` | Downgrade noisy per-1 KB `aic dma set` print to `LOGDEBUG` |
+| `src/aic8800_fdrv/rwnx_mod_params.c` | Fix comma-expression typo `(rwnx_hw, ...)` and allocate `>= 12288`-byte contiguous RX buffers when `!CONFIG_RX_SKBLIST` |
+| `src/aic8800_fdrv/rwnx_irqs.c` | Sync full `ipc_buf->size` (`dma_sync_single_for_cpu`) and drop malformed frames where `rx_len > skb_tailroom(skb)` before `skb_put()` |
+| `src/aic8800_fdrv/rwnx_rx.c` | Bounds-check A-MSDU sub-frames (`sublen < 6 \|\| skb->len < sublen + 14`) & `pull_len`, fix `sub_skb` and parent `skb` leaks; add Linux 6.17 `link_id` guards; include `rwnx_compat.h` |
+| `src/aic8800_fdrv/rwnx_utils.c` | Remove `GFP_DMA32` from `__dev_alloc_skb()` in `rwnx_ipc_rxskb_alloc()` (eliminates Linux 6.8+ `Unexpected gfp` warnings on >8 KB allocations) |
+| `src/aic8800_fdrv/rwnx_main.c` | Include `<generated/utsrelease.h>`; extend `set_monitor_channel` version guards for Linux 6.12.101+ and Ubuntu 6.8 backports (`UTS_UBUNTU_RELEASE_ABI >= 100`); add Linux 6.14–6.17 `cfg80211` callback signature guards |
+| `src/aic8800_fdrv/rwnx_gki.c`, `rwnx_gki.h` | Add Linux 6.17 `link_id` parameter to `rwnx_cfg80211_rx_spurious_frame` and `rwnx_cfg80211_rx_unexpected_4addr_frame` |
+| `src/aic8800_fdrv/rwnx_compat.h`, `aic_priv_cmd.c`, `aicwf_tcp_ack.c` | Add Linux 6.15–6.19 compat macros (`timer_delete`, `timer_delete_sync`, `timer_container_of`, `in_hardirq`) and include `rwnx_compat.h` |
+| `src/aic_btusb/aic_btusb.h`, `src/aic_btusb/Makefile` | Set `CONFIG_BLUEDROID 0` (standard Linux BlueZ) and add `-Wno-unused-*` flags; clean CRLF line endings |
+
+**New packaging/config files added in this repo:** `install.sh`, `verify.sh`, `uninstall.sh`, `src/Makefile`, `src/dkms.conf`, `config/*`, `docs/TECHNICAL_NOTES.md`, `patches/changes-vs-radxa-aic8800-5562c254.patch`.
+
+---
+
 ## Summary of Fixes Included in This Repository
 
 Stock AICSemi Linux SDK drops fail on the UGREEN CM960 under modern Linux kernels (6.8+) for **five distinct reasons**, all resolved here. See **[`docs/TECHNICAL_NOTES.md`](docs/TECHNICAL_NOTES.md)** for the full engineering write-up, register sequences, crash post-mortem, and Inno Setup firmware extraction details.
@@ -148,8 +185,11 @@ Tested on **Ubuntu 24.04.5 LTS** (`x86_64`), Secure Boot **enabled**, kernels **
 
 ---
 
-## License & Disclaimer
+## Credits, License & Disclaimer
 
-- **Kernel driver source (`src/`), scripts, and configs:** GNU General Public License v2.0 (`GPL-2.0-only`), derived from the AICSemi AIC8800 / RivieraWaves RWNX Linux driver SDK. See [`LICENSE`](LICENSE).
+- **Upstream Credits:**
+  - **[`radxa-pkg/aic8800`](https://github.com/radxa-pkg/aic8800)** (Radxa Computer Co., Ltd & community contributors) for maintaining the upstream AIC8800 Linux driver packaging and kernel compatibility patches.
+  - **AICSemi / RivieraWaves RWNX** for the underlying Linux driver SDK.
+- **Kernel driver source (`src/`), patches, scripts, and configs:** GNU General Public License v2.0 (`GPL-2.0-only`), matching `MODULE_LICENSE("GPL")` and `radxa-pkg/aic8800`'s `debian/copyright` (`Files: src/* License: GPL-2`). See [`LICENSE`](LICENSE).
 - **Binary firmwares (`firmware/aic8800D80X2/`):** Proprietary firmware binaries authored by AICSemi / distributed by UGREEN for the AIC8800D80X2P hardware, included solely to enable this device on Linux.
-- This is an independent community-maintained package and is not officially affiliated with UGREEN or AICSemi.
+- This is an independent community-maintained package and is not officially affiliated with Radxa, UGREEN, or AICSemi.

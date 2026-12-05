@@ -1,0 +1,566 @@
+# Exact source diff against upstream radxa-pkg/aic8800
+# Upstream repo:   https://github.com/radxa-pkg/aic8800
+# Upstream commit: 5562c254b0231be34588dc608ec28c4f1d613285 (2026-11-10)
+# Upstream PR:     https://github.com/radxa-pkg/aic8800/pull/126
+#
+# Paths compared:
+#   a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv  ->  b/src/aic8800_fdrv
+#   a/src/USB/driver_fw/drivers/aic_btusb                  ->  b/src/aic_btusb
+
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/aic_priv_cmd.c b/src/aic8800_fdrv/aic_priv_cmd.c
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/aic_priv_cmd.c	2026-12-05 19:00:14.503326301 +0100
++++ b/src/aic8800_fdrv/aic_priv_cmd.c	2026-12-05 15:10:53.931733271 +0100
+@@ -1,3 +1,4 @@
++#include "rwnx_compat.h"
+ /**
+  ******************************************************************************
+  *
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/aicwf_bt_init.c b/src/aic8800_fdrv/aicwf_bt_init.c
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/aicwf_bt_init.c	2026-12-05 19:00:14.503326301 +0100
++++ b/src/aic8800_fdrv/aicwf_bt_init.c	2026-12-05 16:04:07.464279055 +0100
+@@ -96,7 +96,8 @@
+     aicwf_pcie_tran(rwnx_hw->pcidev, (void *)BT_INIT_DONE_ADDR, &bt_init_st, 4, AIC_TRAN_EMB2DRV, 1);
+     AICWFDBG(LOGINFO, "bt init %x\n", bt_init_st);
+     
+-    if((bt_init_st & BT_INIT_DONE_BIT) == 0)
++    if ((bt_init_st & BT_INIT_DONE_BIT) == 0 ||
++        rwnx_hw->pcidev->chip_id == PRODUCT_ID_AIC8800D80X2)
+     {
+         struct aicbt_patch_table *head = NULL;
+         struct aicbt_patch_info_t patch_info = {
+@@ -136,6 +137,15 @@
+     		return -1;
+     	}
+ 
++        if (rwnx_hw->pcidev->chip_id == PRODUCT_ID_AIC8800D80X2) {
++            u32 cache_bypass_val = 0x3;
++            err = aicwf_pcie_tran(rwnx_hw->pcidev, (void *)0x40100020, &cache_bypass_val, 4, AIC_TRAN_DRV2EMB, 1);
++            if (err) {
++                AICWFDBG(LOGERROR, "%s cache bypass write fail: %d\n", __func__, err);
++                return -1;
++            }
++        }
++
+     	if(rwnx_plat_bin_fw_upload_2(rwnx_hw, patch_info.addr_patch, (char*)bt_patch_file->fw_patch)) {
+     		return -1;
+     	}
+@@ -150,6 +160,7 @@
+ 
+     #if 1
+         cnt = 0;
++        bt_init_st = 0;
+         time_ini = ktime_get_boottime();
+         while((bt_init_st & BT_INIT_DONE_BIT) == 0)
+         {
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/aicwf_pcie_api.c b/src/aic8800_fdrv/aicwf_pcie_api.c
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/aicwf_pcie_api.c	2026-12-05 19:00:14.504326297 +0100
++++ b/src/aic8800_fdrv/aicwf_pcie_api.c	2026-12-05 15:38:11.593751020 +0100
+@@ -158,7 +158,9 @@
+     u32 k, rd, root_off, lli_off;
+     u16 num=0, ctrl, lli_old, lli_tar;
+ 
+-    LOG_INFO("    aic dma set: %08llx -> %08llx, size = %x", (u64)src, (u64)dst, size);
++    if (aicwf_dbg_level & LOGDEBUG) {
++        printk("aicpcie:     aic dma set: %08llx -> %08llx, size = %x\n", (u64)src, (u64)dst, size);
++    }
+     adma = (struct aicdma *)(adev->emb_shrm + AIC_MAP_SHRM_DMA_OFF);
+ 
+     ctrl = 0x1F;    // count_en=1, count_no=F
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/aicwf_pcie.c b/src/aic8800_fdrv/aicwf_pcie.c
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/aicwf_pcie.c	2026-12-05 19:00:14.504326297 +0100
++++ b/src/aic8800_fdrv/aicwf_pcie.c	2026-12-05 16:04:07.491278914 +0100
+@@ -1,3 +1,4 @@
++#include "rwnx_compat.h"
+ 
+ #include <linux/jiffies.h>
+ //#include <linux/timekeeping.h>
+@@ -28,7 +29,9 @@
+ static const struct pci_device_id aic8820_pci_ids[] = {
+     {PCI_DEVICE(AIC8800D80_PCI_VENDOR_ID,AIC8800D80_PCI_DEVICE_ID)},
+     {PCI_DEVICE(AIC8800D80X2_PCI_VENDOR_ID,AIC8800D80X2_PCI_DEVICE_ID)},
++    { },
+ };
++MODULE_DEVICE_TABLE(pci, aic8820_pci_ids);
+ 
+ #ifdef CONFIG_WS
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 0, 0)
+@@ -375,6 +378,15 @@
+ 		if(ret) {
+ 				LOG_ERROR("%s: pci set&tst fail\n", __func__);
+ 		}
++		writel(0xc0, rwnx_hw->pcidev->emb_sctl + 0x128);
++		writel(0x20, rwnx_hw->pcidev->emb_sctl + 0x128);
++		writel(0x07ff0000, rwnx_hw->pcidev->emb_mbox + 0x110);
++		writel(0x07ff0000, rwnx_hw->pcidev->emb_mbox + 0x108);
++		writel(0x0fff0000, rwnx_hw->pcidev->emb_mbox + 0x010);
++		writel(0x0fff0000, rwnx_hw->pcidev->emb_mbox + 0x008);
++		writel(0x0000003f, rwnx_hw->pcidev->emb_mbox + 0x210);
++		writel(0x0000003f, rwnx_hw->pcidev->emb_mbox + 0x208);
++		mdelay(2);
+ 	}
+ 
+ #ifdef CONFIG_USE_BT
+@@ -383,9 +395,17 @@
+ #endif
+ 
+ 	if(g_rwnx_plat->pcidev->chip_id == PRODUCT_ID_AIC8800D80){
++		#ifdef CONFIG_USB_BT
++		ret = rwnx_plat_bin_fw_upload_2(rwnx_hw, fw_addr, RWNX_PCIE_FW_BT_NAME);
++		#else
+ 		ret = rwnx_plat_bin_fw_upload_2(rwnx_hw, fw_addr, RWNX_PCIE_FW_NAME);
++		#endif
+ 	}else if(g_rwnx_plat->pcidev->chip_id == PRODUCT_ID_AIC8800D80X2){
++		#ifdef CONFIG_USB_BT
++		ret = rwnx_plat_bin_fw_upload_2(rwnx_hw, fw_addr, RWNX_8800D80X2_PCIE_FW_BT_NAME);
++		#else
+ 		ret = rwnx_plat_bin_fw_upload_2(rwnx_hw, fw_addr, RWNX_8800D80X2_PCIE_FW_NAME);
++		#endif
+ 	}
+ 
+ 	if (ret) {
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/aicwf_tcp_ack.c b/src/aic8800_fdrv/aicwf_tcp_ack.c
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/aicwf_tcp_ack.c	2026-12-05 19:00:14.505326293 +0100
++++ b/src/aic8800_fdrv/aicwf_tcp_ack.c	2026-12-05 15:10:53.931733271 +0100
+@@ -1,3 +1,4 @@
++#include "rwnx_compat.h"
+ 
+ 
+ #include"aicwf_tcp_ack.h"
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/Makefile b/src/aic8800_fdrv/Makefile
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/Makefile	2026-12-05 19:00:14.503326301 +0100
++++ b/src/aic8800_fdrv/Makefile	2026-12-05 18:09:47.507428773 +0100
+@@ -1,3 +1,4 @@
++ccflags-y += -Wno-implicit-fallthrough -Wno-unused-function -Wno-unused-variable -Wno-comment -Wno-format -Wno-declaration-after-statement -Wno-misleading-indentation -Wno-parentheses
+ EXTRA_CFLAGS += $(USER_EXTRA_CFLAGS)
+ EXTRA_CFLAGS += -Wno-implicit-fallthrough
+ EXTRA_CFLAGS += -Wno-int-to-pointer-cast
+@@ -78,7 +79,7 @@
+ CONFIG_RADAR_OR_IR_DETECT =n
+ CONFIG_DOWNLOAD_FW =y
+ CONFIG_RFTEST=y
+-CONFIG_USB_BT = n
++CONFIG_USB_BT = y
+ CONFIG_USE_BT = y
+ CONFIG_WS = n
+ CONFIG_USE_5G = y
+@@ -110,13 +111,13 @@
+ CONFIG_DYNAMIC_PWR = n
+ CONFIG_POWER_LIMIT = n
+ CONFIG_FLASH_CALRES = n
+-CONFIG_RX_SKBLIST =y
++CONFIG_RX_SKBLIST =n
+ CONFIG_TX_THREAD = n
+ CONFIG_FOR_IPCAM = n
+ CONFIG_LOWPOWER = n
+ CONFIG_NO_FIRMWARE_RELOAD = n
+ CONFIG_RF_CALIB_LATER = n
+-CONFIG_RX_TASKLET = y
++CONFIG_RX_TASKLET = n
+ CONFIG_FWLOG_REDIR = n
+ CONFIG_DELAYED_BA = n
+ CONFIG_DYNAMIC_PERPWR = n
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_compat.h b/src/aic8800_fdrv/rwnx_compat.h
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_compat.h	2026-12-05 19:00:14.506326289 +0100
++++ b/src/aic8800_fdrv/rwnx_compat.h	2026-12-05 15:10:53.930733274 +0100
+@@ -429,4 +429,27 @@
+ typedef __s64 time64_t;
+ #endif
+ 
++
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 15, 0)
++#ifndef del_timer
++#define del_timer(t) timer_delete(t)
++#endif
++#ifndef del_timer_sync
++#define del_timer_sync(t) timer_delete_sync(t)
++#endif
++#endif
++
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 16, 0)
++#ifndef from_timer
++#define from_timer(var, callback_timer, timer_fieldname) \
++	timer_container_of(var, callback_timer, timer_fieldname)
++#endif
++#endif
++
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 19, 0)
++#ifndef in_irq
++#define in_irq() in_hardirq()
++#endif
++#endif
++
+ #endif /* _RWNX_COMPAT_H_ */
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_gki.c b/src/aic8800_fdrv/rwnx_gki.c
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_gki.c	2026-12-05 19:00:14.507326286 +0100
++++ b/src/aic8800_fdrv/rwnx_gki.c	2026-12-05 15:10:53.933733265 +0100
+@@ -48,7 +48,11 @@
+ }
+ 
+ bool rwnx_cfg80211_rx_spurious_frame(struct net_device *dev,
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
+ 				const u8 *addr, gfp_t gfp)
++#else
++				const u8 *addr, int link_id, gfp_t gfp)
++#endif
+ {
+ 	struct wireless_dev *wdev = dev->ieee80211_ptr;
+ 	bool ret;
+@@ -63,7 +67,11 @@
+ }
+ 
+ bool rwnx_cfg80211_rx_unexpected_4addr_frame(struct net_device *dev,
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
+ 				const u8 *addr, gfp_t gfp)
++#else
++				const u8 *addr, int link_id, gfp_t gfp)
++#endif
+ {
+ 	struct wireless_dev *wdev = dev->ieee80211_ptr;
+ 	bool ret;
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_gki.h b/src/aic8800_fdrv/rwnx_gki.h
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_gki.h	2026-12-05 19:00:14.507326286 +0100
++++ b/src/aic8800_fdrv/rwnx_gki.h	2026-12-05 15:10:53.933733265 +0100
+@@ -9,10 +9,18 @@
+ 
+ 
+ bool rwnx_cfg80211_rx_spurious_frame(struct net_device *dev,
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
+ 				const u8 *addr, gfp_t gfp);
++#else
++				const u8 *addr, int link_id, gfp_t gfp);
++#endif
+ 
+ bool rwnx_cfg80211_rx_unexpected_4addr_frame(struct net_device *dev,
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
+ 				const u8 *addr, gfp_t gfp);
++#else
++				const u8 *addr, int link_id, gfp_t gfp);
++#endif
+ 
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 0, 0))
+ void rwnx_cfg80211_notify_new_peer_candidate(struct net_device *dev, const u8 *addr,
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_irqs.c b/src/aic8800_fdrv/rwnx_irqs.c
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_irqs.c	2026-12-05 19:00:14.507326286 +0100
++++ b/src/aic8800_fdrv/rwnx_irqs.c	2026-12-05 18:09:47.613428276 +0100
+@@ -219,7 +219,7 @@
+                 #ifdef CONFIG_RX_SKBLIST
+                 dma_sync_single_for_cpu(&rwnx_hw->pcidev->pci_dev->dev, ipc_buf->dma_addr, 2048, DMA_FROM_DEVICE);
+                 #else
+-                dma_sync_single_for_cpu(&rwnx_hw->pcidev->pci_dev->dev, ipc_buf->dma_addr, 8192, DMA_FROM_DEVICE);
++                dma_sync_single_for_cpu(&rwnx_hw->pcidev->pci_dev->dev, ipc_buf->dma_addr, ipc_buf->size, DMA_FROM_DEVICE);
+                 #endif
+                 skb = (struct sk_buff *)ipc_buf->addr;
+ 
+@@ -261,8 +261,16 @@
+                 #endif
+                 spin_unlock_bh(&rwnx_hw->pcidev->rx_priv->rxqlock);
+                 #else
+-                skb_put(skb, ((skb->data[1]<<8) |skb->data[0] )+ 60);
+-                rwnx_rxdataind_aicwf(rwnx_hw, skb, (void *)rwnx_hw->pcidev->rx_priv);
++                {
++                    u32 rx_len = ((skb->data[1] << 8) | skb->data[0]) + 60;
++                    if (unlikely(rx_len > skb_tailroom(skb))) {
++                        AICWFDBG(LOGERROR, "rx_len %u > tailroom %u, dropping\n", rx_len, skb_tailroom(skb));
++                        dev_kfree_skb_any(skb);
++                    } else {
++                        skb_put(skb, rx_len);
++                        rwnx_rxdataind_aicwf(rwnx_hw, skb, (void *)rwnx_hw->pcidev->rx_priv);
++                    }
++                }
+                 #endif
+ 
+                 rwnx_hw->stats.last_rx = jiffies;
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_main.c b/src/aic8800_fdrv/rwnx_main.c
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_main.c	2026-12-05 19:00:14.507326286 +0100
++++ b/src/aic8800_fdrv/rwnx_main.c	2026-12-05 15:11:19.023659175 +0100
+@@ -1,3 +1,4 @@
++#include <generated/utsrelease.h>
+ /**
+  ******************************************************************************
+  *
+@@ -3792,7 +3793,7 @@
+  * Also called internaly with chandef set to NULL simply to retrieve the channel
+  * configured at firmware level.
+  */
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0) || (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 101) && LINUX_VERSION_CODE < KERNEL_VERSION(6, 13, 0)) || (defined(UTS_UBUNTU_RELEASE_ABI) && LINUX_VERSION_CODE >= KERNEL_VERSION(6, 8, 0) && UTS_UBUNTU_RELEASE_ABI >= 100))
+ static int rwnx_cfg80211_set_monitor_channel(struct wiphy *wiphy, struct net_device *dev,
+                                              struct cfg80211_chan_def *chandef)
+ #else
+@@ -3853,7 +3854,7 @@
+ int rwnx_cfg80211_set_monitor_channel_(struct wiphy *wiphy, struct net_device *dev,
+                                              struct cfg80211_chan_def *chandef)
+ {
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0) || (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 101) && LINUX_VERSION_CODE < KERNEL_VERSION(6, 13, 0)) || (defined(UTS_UBUNTU_RELEASE_ABI) && LINUX_VERSION_CODE >= KERNEL_VERSION(6, 8, 0) && UTS_UBUNTU_RELEASE_ABI >= 100))
+ 	return rwnx_cfg80211_set_monitor_channel(wiphy, dev, chandef);
+ #else
+ 	return rwnx_cfg80211_set_monitor_channel(wiphy, chandef);
+@@ -3913,7 +3914,11 @@
+  *	have changed. The actual parameter values are available in
+  *	struct wiphy. If returning an error, no value should be changed.
+  */
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
+ static int rwnx_cfg80211_set_wiphy_params(struct wiphy *wiphy, u32 changed)
++#else
++static int rwnx_cfg80211_set_wiphy_params(struct wiphy *wiphy, int radio_idx, u32 changed)
++#endif
+ {
+ 	return 0;
+ }
+@@ -3927,7 +3932,11 @@
+  *	(as advertised by the nl80211 feature flag.)
+  */
+ static int rwnx_cfg80211_set_tx_power(struct wiphy *wiphy, struct wireless_dev *wdev,
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
+ 									  enum nl80211_tx_power_setting type, int mbm)
++#else
++									  int radio_idx, enum nl80211_tx_power_setting type, int mbm)
++#endif
+ {
+ 	struct rwnx_hw *rwnx_hw = wiphy_priv(wiphy);
+ 	struct rwnx_vif *vif;
+@@ -3958,7 +3967,9 @@
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 8, 0)
+  struct wireless_dev *wdev,
+ #endif
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
++#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 17, 0)
++										int radio_idx, unsigned int link_id,
++#elif LINUX_VERSION_CODE >= KERNEL_VERSION(6, 14, 0)
+ 										unsigned int link_id,
+ #endif
+ 
+@@ -4311,7 +4322,7 @@
+ 
+ 	if (rwnx_vif->vif_index == rwnx_hw->monitor_vif) {
+ 		//retrieve channel from firmware
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
++#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0) || (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 101) && LINUX_VERSION_CODE < KERNEL_VERSION(6, 13, 0)) || (defined(UTS_UBUNTU_RELEASE_ABI) && LINUX_VERSION_CODE >= KERNEL_VERSION(6, 8, 0) && UTS_UBUNTU_RELEASE_ABI >= 100))
+ 		rwnx_cfg80211_set_monitor_channel(wiphy, rwnx_vif->ndev, NULL);
+ #else
+ 		rwnx_cfg80211_set_monitor_channel(wiphy, NULL);
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_mod_params.c b/src/aic8800_fdrv/rwnx_mod_params.c
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_mod_params.c	2026-12-05 19:00:14.507326286 +0100
++++ b/src/aic8800_fdrv/rwnx_mod_params.c	2026-12-05 18:09:47.572428468 +0100
+@@ -1804,7 +1804,7 @@
+     #ifdef CONFIG_RX_SKBLIST
+ 	ret = rwnx_ipc_rxbuf_init(rwnx_hw, 2048);
+     #else
+-    ret = rwnx_ipc_rxbuf_init(rwnx_hw, (rwnx_hw, (4 * (rwnx_hw->mod_params->amsdu_rx_max + 1) + 1) * 1024));
++	ret = rwnx_ipc_rxbuf_init(rwnx_hw, max_t(u32, (4 * (rwnx_hw->mod_params->amsdu_rx_max + 1) + 1) * 1024, 12288));
+     #endif
+ 	if (ret) {
+ 		wiphy_err(wiphy, "Cannot allocate the RX buffers\n");
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_platform.c b/src/aic8800_fdrv/rwnx_platform.c
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_platform.c	2026-12-05 19:00:14.508326282 +0100
++++ b/src/aic8800_fdrv/rwnx_platform.c	2026-12-05 16:04:07.408279346 +0100
+@@ -733,6 +733,7 @@
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
+ MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
+ #elif LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0)
++MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
+ #endif
+ 
+ #define MD5(x) x[0],x[1],x[2],x[3],x[4],x[5],x[6],x[7],x[8],x[9],x[10],x[11],x[12],x[13],x[14],x[15]
+@@ -1025,8 +1026,10 @@
+         reset_bit[0] = (0X01<<5);
+         clear_bit[0] = (0X01<<5);
+     } else {
++        *(volatile uint32_t *)&rwnx_hw->ipc_env->shared->fw_init_done = 0;
+         writel(fw_addr, rwnx_hw->pcidev->emb_sctl + 0x044);
+         writel((1<<5),  rwnx_hw->pcidev->emb_sctl + 0x128);
++        mdelay(2);
+         writel((1<<5),  rwnx_hw->pcidev->emb_sctl + 0x12c);
+     }
+ 
+@@ -4203,6 +4206,18 @@
+     }
+     #endif
+ 
++	if (chip_id == PRODUCT_ID_AIC8800D80X2) {
++		writel(0xc0, rwnx_hw->pcidev->emb_sctl + 0x128);
++		writel(0x20, rwnx_hw->pcidev->emb_sctl + 0x128);
++		writel(0x07ff0000, rwnx_hw->pcidev->emb_mbox + 0x110);
++		writel(0x07ff0000, rwnx_hw->pcidev->emb_mbox + 0x108);
++		writel(0x0fff0000, rwnx_hw->pcidev->emb_mbox + 0x010);
++		writel(0x0fff0000, rwnx_hw->pcidev->emb_mbox + 0x008);
++		writel(0x0000003f, rwnx_hw->pcidev->emb_mbox + 0x210);
++		writel(0x0000003f, rwnx_hw->pcidev->emb_mbox + 0x208);
++		mdelay(2);
++	}
++
+ 	#ifdef CONFIG_USE_BT
+     aicwf_bt_init(rwnx_hw);
+ 	#endif
+@@ -4220,7 +4235,11 @@
+             ret = rwnx_plat_bin_fw_upload_2(rwnx_hw,fw_addr, RWNX_PCIE_RF_FW_NAME);
+     } else if(chip_id == PRODUCT_ID_AIC8800D80X2) {
+         if (testmode == 0){
++            #ifdef CONFIG_USB_BT
++			ret = rwnx_plat_bin_fw_upload_2(rwnx_hw,fw_addr, RWNX_8800D80X2_PCIE_FW_BT_NAME);
++            #else
+ 			ret = rwnx_plat_bin_fw_upload_2(rwnx_hw,fw_addr, RWNX_8800D80X2_PCIE_FW_NAME);
++            #endif
+         }
+         else
+             ret = rwnx_plat_bin_fw_upload_2(rwnx_hw,fw_addr, RWNX_8800D80X2_PCIE_RF_FW_NAME);
+@@ -4230,8 +4249,12 @@
+ 
+ 	if(chip_id == PRODUCT_ID_AIC8800D80)
+ 		patch_config(rwnx_hw);
+-	else
++	else {
++		u32 shrm_off;
+ 		patch_config_d80x2(rwnx_hw);
++		for (shrm_off = sizeof(struct ipc_shared_env_tag); shrm_off < 0x57b8; shrm_off += 4)
++			writel(0, rwnx_hw->pcidev->emb_shrm + shrm_off);
++	}
+ 
+ 	if(pcie_reset_firmware(rwnx_hw, fw_addr))
+ 		return -1;
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_rx.c b/src/aic8800_fdrv/rwnx_rx.c
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_rx.c	2026-12-05 19:00:14.509326278 +0100
++++ b/src/aic8800_fdrv/rwnx_rx.c	2026-12-05 18:09:47.663428041 +0100
+@@ -1,3 +1,4 @@
++#include "rwnx_compat.h"
+ /**
+  ******************************************************************************
+  *
+@@ -1684,7 +1685,11 @@
+         hdr = (struct ieee80211_hdr *)(skb->data + msdu_offset);
+         rwnx_vif = rwnx_rx_get_vif(rwnx_hw, hw_rxhdr->flags_vif_idx);
+         if (rwnx_vif) {
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
+             cfg80211_rx_spurious_frame(rwnx_vif->ndev, hdr->addr2, GFP_ATOMIC);
++#else
++            cfg80211_rx_spurious_frame(rwnx_vif->ndev, hdr->addr2, -1, GFP_ATOMIC);
++#endif
+         }
+         rwnx_ipc_buf_e2a_sync_back(rwnx_hw, ipc_buf, sync_len);
+         rwnx_ipc_rxbuf_repush(rwnx_hw, ipc_buf);
+@@ -1731,8 +1736,11 @@
+                 }
+ 
+                 if (hw_rxhdr->flags_is_4addr && !rwnx_vif->use_4addr) {
+-                    cfg80211_rx_unexpected_4addr_frame(rwnx_vif->ndev,
+-                                                       sta->mac_addr, GFP_ATOMIC);
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
++                    cfg80211_rx_unexpected_4addr_frame(rwnx_vif->ndev, sta->mac_addr, GFP_ATOMIC);
++#else
++                    cfg80211_rx_unexpected_4addr_frame(rwnx_vif->ndev, sta->mac_addr, -1, GFP_ATOMIC);
++#endif
+                 }
+             }
+ 
+@@ -2445,14 +2453,16 @@
+     sub_skb = NULL;
+     while (skb->len > 16) {
+         sublen = (skb->data[12]<<8)|(skb->data[13]);
++        if (sublen < 6 || skb->len < (sublen + 14)) {
++            txrx_err("accroding to amsdu: invalid sublen=%u skb_len=%u\n", sublen, skb->len);
++            break;
++        }
+         if (skb->len > (sublen+14))
+             len_alligned = roundup(sublen + 14, 4);
+-        else if (skb->len == (sublen+14))
++        else
+             len_alligned = sublen+14;
+-        else {
+-            txrx_err("accroding to amsdu: this will not happen\n");
+-            break;
+-        }
++        if (len_alligned > skb->len)
++            len_alligned = skb->len;
+         //printk("sublen = %d, %x, %x, %x, %x\r\n", sublen,skb->data[0], skb->data[1], skb->data[12], skb->data[13]);
+     #if 1
+         sub_skb = __dev_alloc_skb(sublen - 6 + 12, GFP_ATOMIC);
+@@ -2468,7 +2478,7 @@
+         rwnx_vif = rwnx_rx_get_vif(rwnx_hw, vif_idx);
+         if (!rwnx_vif) {
+             txrx_err("Frame received but no active vif (%d)", vif_idx);
+-            //dev_kfree_skb(sub_skb);
++            dev_kfree_skb_any(sub_skb);
+             break;
+         }
+         __skb_queue_tail(list, sub_skb);
+@@ -2479,6 +2489,7 @@
+     #endif
+         skb_pull(skb, len_alligned);
+     }
++    dev_kfree_skb_any(skb);
+     #else
+     while(sub_skb) {
+         //rwnx_data_dump("sub amsdu: ", sub_skb->data, 24);
+@@ -2708,7 +2719,11 @@
+ 		hdr = (struct ieee80211_hdr *)(skb->data + msdu_offset);
+ 		rwnx_vif = rwnx_rx_get_vif(rwnx_hw, hw_rxhdr->flags_vif_idx);
+ 		if (rwnx_vif) {
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
+ 			rwnx_cfg80211_rx_spurious_frame(rwnx_vif->ndev, hdr->addr2, GFP_ATOMIC);
++#else
++			rwnx_cfg80211_rx_spurious_frame(rwnx_vif->ndev, hdr->addr2, -1, GFP_ATOMIC);
++#endif
+ 		}
+ 		goto end;
+ 	}
+@@ -2848,6 +2863,10 @@
+                 txrx_err("rx eapol\n");
+ 			
+ 			
++			if (unlikely(skb->len < pull_len)) {
++				dev_kfree_skb_any(skb);
++				goto end;
++			}
+ 			if (is_amsdu) {
+ //Check NETGEAR R7000 router's AMSDU packet format for compliance. start
+                 //AICWFDBG(LOGDEBUG, "%s is amsdu pkt pull_len:%d %x %x %x\r\n", __func__,
+@@ -3046,8 +3065,11 @@
+ 
+ 				if (hw_rxhdr->flags_is_4addr && !rwnx_vif->use_4addr) {
+ 					printk("aicwf: 4addr flag error\n");
+-					rwnx_cfg80211_rx_unexpected_4addr_frame(rwnx_vif->ndev,
+-													   sta->mac_addr, GFP_ATOMIC);
++#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 17, 0)
++					rwnx_cfg80211_rx_unexpected_4addr_frame(rwnx_vif->ndev, sta->mac_addr, GFP_ATOMIC);
++#else
++					rwnx_cfg80211_rx_unexpected_4addr_frame(rwnx_vif->ndev, sta->mac_addr, -1, GFP_ATOMIC);
++#endif
+ 				}
+ 			}
+ 
+diff -ruN a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_utils.c b/src/aic8800_fdrv/rwnx_utils.c
+--- a/src/PCIE/driver_fw/driver/aic8800d80x2/aic8800_fdrv/rwnx_utils.c	2026-12-05 19:00:14.509326278 +0100
++++ b/src/aic8800_fdrv/rwnx_utils.c	2026-12-05 18:12:21.483707004 +0100
+@@ -379,7 +379,7 @@
+ static int rwnx_ipc_rxskb_alloc(struct rwnx_hw *rwnx_hw,
+                                 struct rwnx_ipc_buf *buf, size_t skb_size)
+ {
+-    struct sk_buff *skb = __dev_alloc_skb(skb_size, GFP_DMA32|GFP_ATOMIC);
++    struct sk_buff *skb = __dev_alloc_skb(skb_size, GFP_ATOMIC);
+ 
+     if (unlikely(!skb)) {
+         dev_err(rwnx_hw->dev, "Allocation of RX skb failed\n");
+diff -ruN --strip-trailing-cr a/src/USB/driver_fw/drivers/aic_btusb/aic_btusb.h b/src/aic_btusb/aic_btusb.h
+--- a/src/USB/driver_fw/drivers/aic_btusb/aic_btusb.h	2026-12-05 19:00:14.692325605 +0100
++++ b/src/aic_btusb/aic_btusb.h	2026-12-05 15:10:53.934733262 +0100
+@@ -37,9 +37,9 @@
+ 
+ 
+ #ifdef CONFIG_PLATFORM_UBUNTU
+-#define CONFIG_BLUEDROID        1 /* bleuz 0, bluedroid 1, lbh 2 */
++#define CONFIG_BLUEDROID        0 /* bleuz 0, bluedroid 1, lbh 2 */
+ #else
+-#define CONFIG_BLUEDROID        1 /* bleuz 0, bluedroid 1, lbh 2 */
++#define CONFIG_BLUEDROID        0 /* bleuz 0, bluedroid 1, lbh 2 */
+ #endif
+ 
+ #if CONFIG_BLUEDROID == 1
+diff -ruN --strip-trailing-cr a/src/USB/driver_fw/drivers/aic_btusb/Makefile b/src/aic_btusb/Makefile
+--- a/src/USB/driver_fw/drivers/aic_btusb/Makefile	2026-12-05 19:00:14.692325605 +0100
++++ b/src/aic_btusb/Makefile	2026-12-05 15:10:53.934733262 +0100
+@@ -1,3 +1,4 @@
++ccflags-y += -Wno-unused-variable -Wno-unused-function
+ MODULE_NAME = aic_btusb
+ 
+ CONFIG_AIC8800_BTUSB_SUPPORT = m
