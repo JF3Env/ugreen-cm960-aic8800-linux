@@ -1,0 +1,4 @@
+# UGREEN AX1800 CM960 (P/N 75617) - AIC8800D80X2P
+# Prevent desktop automount / UDisks from touching the temporary Zero-CD flash drive (368b:5731)
+# while aic8800D80_fdrv loads fmacfwbt_8800D80X2_pcie.bin and re-enumerates USB as Bluetooth (368b:8da1).
+ACTION=="add|change", SUBSYSTEM=="block", ATTRS{idVendor}=="368b", ATTRS{idProduct}=="5731", ENV{UDISKS_IGNORE}="1"

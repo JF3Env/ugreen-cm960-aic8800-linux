@@ -1,0 +1,38 @@
+Licensing Summary for ugreen-cm960-aic8800-linux
+================================================
+
+1. Linux Kernel Driver Source Code (`src/`) and Scripts (`*.sh`, `config/`)
+---------------------------------------------------------------------------
+The Linux kernel modules (`aic8800D80_fdrv` and `aic_btusb`) are derived from
+the AICSemi AIC8800 / RivieraWaves RWNX Linux driver SDK and declare
+`MODULE_LICENSE("GPL")`. All driver source code under `src/`, installation
+scripts, configuration files, and documentation in this repository are licensed
+under the GNU General Public License, version 2 (GPL-2.0-only).
+
+                    GNU GENERAL PUBLIC LICENSE
+                       Version 2, June 1991
+
+ Copyright (C) 1989, 1991 Free Software Foundation, Inc.,
+ 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+ Everyone is permitted to copy and distribute verbatim copies
+ of this license document, but changing it is not allowed.
+
+ This program is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; version 2 of the License.
+
+ This program is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+
+ You should have received a copy of the GNU General Public License along
+ with this program; if not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html>.
+
+2. Binary Firmware Files (`firmware/aic8800D80X2/`)
+---------------------------------------------------
+The binary firmware blobs under `firmware/aic8800D80X2/` are proprietary
+microcode images authored by AICSemi / distributed by UGREEN for the
+AIC8800D80X2P chipset (UGREEN AX1800 CM960, P/N 75617). They are provided
+strictly for enabling the corresponding hardware on Linux and remain subject to
+the copyright and redistribution terms of their respective owners.
